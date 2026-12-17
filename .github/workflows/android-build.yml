@@ -1,0 +1,64 @@
+name: Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform wrapper
+        run: flutter create --platforms=android --org com.example .
+
+      - name: Fetch model assets
+        run: |
+          mkdir -p assets/ml
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/suryapamungkas/food-lens/main/assets/ml/food_model.tflite \
+            -o assets/ml/food_model.tflite
+          curl -fL --retry 3 \
+            https://raw.githubusercontent.com/suryapamungkas/food-lens/main/assets/ml/labels.txt \
+            -o assets/ml/labels.txt
+          test -s assets/ml/food_model.tflite
+          test -s assets/ml/labels.txt
+          MODEL_BYTES=$(stat -c%s assets/ml/food_model.tflite)
+          echo "Model size: $MODEL_BYTES bytes"
+          test "$MODEL_BYTES" -le 62914560
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutriscan-ai-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
