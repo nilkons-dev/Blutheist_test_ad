@@ -32,11 +32,11 @@ class FoodClassifier {
     if (decoded == null) throw StateError('Image could not be decoded.');
     final resized = img.copyResize(decoded, width: 224, height: 224);
     final tensor = _interpreter!.getInputTensor(0);
-    final input = _makeInput(resized, tensor.type);
+    final input = _makeInput(resized, tensor.type.toString());
     final outputTensor = _interpreter!.getOutputTensor(0);
     final outputShape = outputTensor.shape;
     final count = outputShape.reduce((a, b) => a * b);
-    final output = _makeOutput(outputTensor.type, count);
+    final output = _makeOutput(outputTensor.type.toString(), count);
     _interpreter!.run(input, output);
     final rawScores = _flatten(output).map((e) => e.toDouble()).toList();
     if (rawScores.isEmpty) throw StateError('Model returned no predictions.');
@@ -54,7 +54,7 @@ class FoodClassifier {
   }
 
 
-  Object _makeInput(img.Image image, TfLiteType type) {
+  Object _makeInput(img.Image image, String type) {
     final bytes = Uint8List(224 * 224 * 3);
     var k = 0;
     for (var y = 0; y < 224; y++) {
@@ -65,7 +65,8 @@ class FoodClassifier {
         bytes[k++] = pixel.b.toInt();
       }
     }
-    if (type == TfLiteType.uint8) {
+    final normalizedType = type.toLowerCase();
+    if (normalizedType.contains('uint8') || normalizedType.contains('int8')) {
       final rows = <List<List<int>>>[];
       var i = 0;
       for (var y = 0; y < 224; y++) {
@@ -77,7 +78,7 @@ class FoodClassifier {
       }
       return [rows];
     }
-    if (type == TfLiteType.float32) {
+    if (normalizedType.contains('float32')) {
       final rows = <List<List<double>>>[];
       var i = 0;
       for (var y = 0; y < 224; y++) {
@@ -92,10 +93,13 @@ class FoodClassifier {
     throw StateError('Unsupported input tensor type: $type');
   }
 
-  Object _makeOutput(TfLiteType type, int count) {
-    if (type == TfLiteType.uint8) return [List<int>.filled(count, 0)];
-    if (type == TfLiteType.int8) return [List<int>.filled(count, 0)];
-    if (type == TfLiteType.float32) return [List<double>.filled(count, 0)];
+  Object _makeOutput(String type, int count) {
+    final normalizedType = type.toLowerCase();
+    if (normalizedType.contains('uint8') || normalizedType.contains('int8') ||
+        normalizedType.contains('int32') || normalizedType.contains('int64')) {
+      return [List<int>.filled(count, 0)];
+    }
+    if (normalizedType.contains('float32')) return [List<double>.filled(count, 0)];
     throw StateError('Unsupported output tensor type: $type');
   }
 

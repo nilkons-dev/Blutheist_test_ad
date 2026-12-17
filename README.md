@@ -43,3 +43,7 @@ git push -u origin main
 
 ## Privacy
 Images are processed on-device and are not uploaded by this MVP. The app has no account, analytics, or API integration.
+
+## Build-log fixes
+- The widget test is a valid minimal Flutter test and does not reference the generated counter-app `MyApp`.
+- Tensor input/output type detection uses the `Tensor.type` runtime type string, avoiding the incompatible `TfLiteType` enum comparisons in tflite_flutter 0.11.0.
